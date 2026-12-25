@@ -57,29 +57,77 @@ export function createSampleElectionState(): ElectionState {
   };
 }
 
+function isValidVoterRecord(value: unknown): value is VoterRecord {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === 'string' &&
+    v.id.trim().length > 0 &&
+    typeof v.name === 'string' &&
+    v.name.trim().length > 0 &&
+    typeof v.age === 'number' &&
+    Number.isInteger(v.age) &&
+    typeof v.voted === 'boolean'
+  );
+}
+
+function isValidCandidateRecord(value: unknown): value is CandidateRecord {
+  if (!value || typeof value !== 'object') return false;
+  const c = value as Record<string, unknown>;
+  return (
+    typeof c.id === 'string' &&
+    c.id.trim().length > 0 &&
+    typeof c.name === 'string' &&
+    c.name.trim().length > 0 &&
+    typeof c.party === 'string' &&
+    c.party.trim().length > 0 &&
+    typeof c.voteCount === 'number' &&
+    Number.isInteger(c.voteCount) &&
+    c.voteCount >= 0
+  );
+}
+
 export function loadElectionState(): ElectionState {
+  if (typeof window === 'undefined') return createEmptyElectionState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return createEmptyElectionState();
     const parsed = JSON.parse(raw) as Partial<ElectionState>;
-    if (
-      !Array.isArray(parsed.voters) ||
-      !Array.isArray(parsed.candidates) ||
-      typeof parsed.totalVotes !== 'number'
-    ) {
+    if (!Array.isArray(parsed.voters) || !Array.isArray(parsed.candidates)) {
       return createEmptyElectionState();
     }
-    return {
-      voters: parsed.voters,
-      candidates: parsed.candidates,
-      totalVotes: parsed.totalVotes,
-    };
+
+    const voters = parsed.voters.filter(isValidVoterRecord).map((v) => ({
+      id: normalizeKey(v.id),
+      name: v.name.trim(),
+      age: v.age,
+      voted: v.voted,
+    }));
+
+    const candidates = parsed.candidates.filter(isValidCandidateRecord).map((c) => ({
+      id: normalizeKey(c.id),
+      name: c.name.trim(),
+      party: c.party.trim(),
+      voteCount: c.voteCount,
+    }));
+
+    const computedVotes = candidates.reduce((sum, c) => sum + c.voteCount, 0);
+    const totalVotes =
+      typeof parsed.totalVotes === 'number' &&
+      Number.isInteger(parsed.totalVotes) &&
+      parsed.totalVotes >= 0 &&
+      parsed.totalVotes === computedVotes
+        ? parsed.totalVotes
+        : computedVotes;
+
+    return { voters, candidates, totalVotes };
   } catch {
     return createEmptyElectionState();
   }
 }
 
 export function saveElectionState(state: ElectionState): void {
+  if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
@@ -105,7 +153,7 @@ export function registerVoter(
     };
   }
 
-  if (!/^-?\d+$/.test(ageText)) {
+  if (!/^[+-]?\d+$/.test(ageText)) {
     return {
       ok: false,
       message: 'Rejected: Age must be a whole number.',
@@ -113,7 +161,16 @@ export function registerVoter(
     };
   }
 
-  const age = Number.parseInt(ageText, 10);
+  const parsedBigInt = BigInt(ageText);
+  if (parsedBigInt < BigInt(-2147483648) || parsedBigInt > BigInt(2147483647)) {
+    return {
+      ok: false,
+      message: 'Rejected: Age must be a whole number.',
+      nextState: state,
+    };
+  }
+
+  const age = Number(parsedBigInt);
 
   if (state.voters.some((v) => v.id === id)) {
     return {
@@ -239,7 +296,7 @@ export function castVote(
 }
 
 /** Matches Java String::compareTo lexicographical code-unit ordering. */
-function compareJavaStrings(a: string, b: string): number {
+export function compareJavaStrings(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
 }

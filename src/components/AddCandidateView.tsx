@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Search } from 'lucide-react';
-import type { CandidateRecord } from '../lib/votingEngine';
+import { compareJavaStrings, type CandidateRecord } from '../lib/votingEngine';
 import { FeedbackNotice, type FeedbackMessage } from './FeedbackNotice';
 
 interface AddCandidateViewProps {
@@ -25,7 +25,7 @@ export function AddCandidateView({
 
   const filteredCandidates = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const sorted = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
+    const sorted = [...candidates].sort((a, b) => compareJavaStrings(a.id, b.id));
     if (!query) return sorted;
     return sorted.filter(
       (c) =>

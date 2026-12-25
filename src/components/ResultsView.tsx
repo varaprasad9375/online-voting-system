@@ -30,13 +30,38 @@ export function ResultsView({ state, onLoadSample, onNavigateVote }: ResultsView
   const leaderIds = useMemo(() => new Set(leaders.map((l) => l.id)), [leaders]);
   const activeReportText = mode === 'console' ? consoleText : swingText;
 
+  const [copyError, setCopyError] = useState(false);
+
   const handleCopy = async () => {
+    setCopyError(false);
     try {
-      await navigator.clipboard.writeText(activeReportText);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(activeReportText);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback if clipboard permissions are blocked in sandboxed iframes.
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = activeReportText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        const ok = document.execCommand('copy');
+        textarea.remove();
+        if (!ok) {
+          setCopyError(true);
+          return;
+        }
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1800);
+      } catch {
+        setCopyError(true);
+      }
     }
   };
 
@@ -116,6 +141,7 @@ export function ResultsView({ state, onLoadSample, onNavigateVote }: ResultsView
                 onClick={() => {
                   setMode(option.id);
                   setCopied(false);
+                  setCopyError(false);
                 }}
                 className={`whitespace-nowrap shrink-0 rounded px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ballot-blue ${
                   mode === option.id
@@ -263,6 +289,8 @@ export function ResultsView({ state, onLoadSample, onNavigateVote }: ResultsView
                     <Check className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
                     Copied
                   </>
+                ) : copyError ? (
+                  'Select & copy manually'
                 ) : (
                   <>
                     <Copy className="h-3.5 w-3.5" aria-hidden="true" />

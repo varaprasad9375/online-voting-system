@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Search } from 'lucide-react';
-import { MINIMUM_AGE, type VoterRecord } from '../lib/votingEngine';
+import { compareJavaStrings, MINIMUM_AGE, type VoterRecord } from '../lib/votingEngine';
 import { FeedbackNotice, type FeedbackMessage } from './FeedbackNotice';
 
 interface RegisterVoterViewProps {
@@ -25,7 +25,7 @@ export function RegisterVoterView({
 
   const filteredVoters = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const sorted = [...voters].sort((a, b) => a.id.localeCompare(b.id));
+    const sorted = [...voters].sort((a, b) => compareJavaStrings(a.id, b.id));
     if (!query) return sorted;
     return sorted.filter(
       (v) => v.id.toLowerCase().includes(query) || v.name.toLowerCase().includes(query),

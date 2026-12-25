@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import {
+  compareJavaStrings,
+  MINIMUM_AGE,
   normalizeKey,
   type CandidateRecord,
   type VoterRecord,
@@ -44,12 +46,15 @@ export function CastVoteView({
   );
 
   const sortedCandidates = useMemo(
-    () => [...candidates].sort((a, b) => a.id.localeCompare(b.id)),
+    () => [...candidates].sort((a, b) => compareJavaStrings(a.id, b.id)),
     [candidates],
   );
 
   const pendingVoters = useMemo(
-    () => [...voters].filter((v) => !v.voted).sort((a, b) => a.id.localeCompare(b.id)),
+    () =>
+      [...voters]
+        .filter((v) => !v.voted && v.age >= MINIMUM_AGE)
+        .sort((a, b) => compareJavaStrings(a.id, b.id)),
     [voters],
   );
 
@@ -90,7 +95,7 @@ export function CastVoteView({
             {normalizedVoterId && (
               <p
                 className={`mt-1 text-xs ${
-                  !matchedVoter
+                  !matchedVoter || matchedVoter.age < MINIMUM_AGE
                     ? 'text-red-700'
                     : matchedVoter.voted
                       ? 'text-amber-800'
@@ -99,9 +104,11 @@ export function CastVoteView({
               >
                 {!matchedVoter
                   ? 'Not found in registered voters.'
-                  : matchedVoter.voted
-                    ? `${matchedVoter.name} has already cast a ballot.`
-                    : `Verified: ${matchedVoter.name} (Age ${matchedVoter.age}) · Ready to vote`}
+                  : matchedVoter.age < MINIMUM_AGE
+                    ? `${matchedVoter.name} is not eligible (must be at least ${MINIMUM_AGE}).`
+                    : matchedVoter.voted
+                      ? `${matchedVoter.name} has already cast a ballot.`
+                      : `Verified: ${matchedVoter.name} (Age ${matchedVoter.age}) · Ready to vote`}
               </p>
             )}
           </div>
