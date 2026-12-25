@@ -1,0 +1,6 @@
+{
+  "name": "Online Voting System",
+  "description": "Register eligible voters, manage candidates, cast single ballots, and review ranked election results with summary and console output views.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
